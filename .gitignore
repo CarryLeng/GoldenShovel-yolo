@@ -1,0 +1,72 @@
+# Data directories
+datadepot/
+dataset/GoldenShovel/qiangyinduijue/inference_results/
+dataset/GoldenShovel/qiangyinduijue/yolo/
+dataset/GoldenShovel/qiangyinduijue/labelme/
+dataset/GoldenShovel/qiangyinduijue/origin/
+dataset/GoldenShovel/qiangyinduijue/train/
+dataset/GoldenShovel/qiangyinduijue/val/
+dataset/GoldenShovel/qiangyinduijue/test/
+models/yolo11x.pt
+runs/
+readme.txt
+
+# Log files
+*.log
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Distribution / packaging
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual environments
+venv/
+env/
+ENV/
+.venv
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# Model files (optional - uncomment if you don't want to commit model files)
+# *.pt
+# *.pth
+# *.onnx
+
+# Temporary files
+*.tmp
+*.temp
+*.bak
+*.backup
+
+# OS files
+Thumbs.db
+.DS_Store
+
