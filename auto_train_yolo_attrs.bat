@@ -5,18 +5,21 @@ REM 功能：清理数据集、转换标注、划分数据集、训练模型
 REM ============================================
 
 REM 设置变量
-set classes=dataset/GoldenShovel/qiangyinduijue/classes.txt
-set labelme=dataset/GoldenShovel/qiangyinduijue/labelme
-set yolo=dataset/GoldenShovel/qiangyinduijue/yolo
-set datayaml=dataset/GoldenShovel/qiangyinduijue/data.yaml
-set origin=dataset/GoldenShovel/qiangyinduijue/origin
-set train=dataset/GoldenShovel/qiangyinduijue/train
-set val=dataset/GoldenShovel/qiangyinduijue/val
-set test=dataset/GoldenShovel/qiangyinduijue/test
+set classes=dataset/GoldenShovel/qiangyinduijue/classes_attrs.txt
+set datayaml=dataset/GoldenShovel/qiangyinduijue/data_attrs.yaml
 
-set model=models/best_goldenshovel_v1.pt
-set result=dataset/GoldenShovel/qiangyinduijue/inference_results
+set result=dataset/GoldenShovel/qiangyinduijue/attrs/inference_results
+set labelme=dataset/GoldenShovel/qiangyinduijue/attrs/labelme
+set yolo=dataset/GoldenShovel/qiangyinduijue/attrs/yolo
+set origin=dataset/GoldenShovel/qiangyinduijue/attrs/origin
+set train=dataset/GoldenShovel/qiangyinduijue/attrs/train
+set val=dataset/GoldenShovel/qiangyinduijue/attrs/val
+set test=dataset/GoldenShovel/qiangyinduijue/attrs/test
+
+set model=models/best_yolo11m_goldenshovel_qiangyinduijue_attrs.pt
 set script=src/train
+
+set best_model=runs\train\incremental_v4\weights\best.pt
 
 echo ==========================================
 echo YOLO 自动训练脚本
@@ -104,7 +107,7 @@ echo [5/6] 开始训练模型...
 echo   数据配置: %datayaml%
 echo   训练轮数: 500
 echo   模型将保存到: runs\train\incremental_v4\
-python %script%/train_yolo.py --data %datayaml% --epochs 500
+python %script%/train_yolo.py --weights %model% --data %datayaml% --epochs 500
 if errorlevel 1 (
     echo [错误] 模型训练失败
     pause
@@ -115,17 +118,15 @@ echo.
 
 REM 复制最佳模型到 models 目录
 echo [6/6] 复制最佳模型...
-set best_model=runs\train\incremental_v4\weights\best.pt
-set target_model=models\best_yolo11s_goldenshovel_qiangyinduijue.pt
 
 if exist "%best_model%" (
-    copy "%best_model%" "%target_model%"
+    copy "%best_model%" "%model%"
     if errorlevel 1 (
         echo [错误] 复制模型文件失败
         pause
         exit /b 1
     )
-    echo [完成] 模型已复制到: %target_model%
+    echo [完成] 模型已复制到: %model%
 ) else (
     echo [警告] 未找到最佳模型文件: %best_model%
     echo 请检查训练是否成功完成
@@ -135,6 +136,15 @@ echo.
 REM 可选：运行推理测试（默认注释掉）
 REM echo [可选] 运行推理测试...
 REM python %script%/inference_test.py -m %model% -i %test% -o %result%
+
+python %script%/compare_inference_labels.py -m %model% -i %train%/images -l %train%/labels
+if errorlevel 1 (
+    echo [错误] 比较推理标签失败
+    pause
+    exit /b 1
+)
+echo [完成] 比较推理标签完成
+echo.
 
 echo ==========================================
 echo 训练流程完成！

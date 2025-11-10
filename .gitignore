@@ -1,12 +1,8 @@
 # Data directories
 datadepot/
-dataset/GoldenShovel/qiangyinduijue/inference_results/
-dataset/GoldenShovel/qiangyinduijue/yolo/
-dataset/GoldenShovel/qiangyinduijue/labelme/
-dataset/GoldenShovel/qiangyinduijue/origin/
-dataset/GoldenShovel/qiangyinduijue/train/
-dataset/GoldenShovel/qiangyinduijue/val/
-dataset/GoldenShovel/qiangyinduijue/test/
+dataset/GoldenShovel/qiangyinduijue/attrs/
+dataset/GoldenShovel/qiangyinduijue/build/
+dataset/GoldenShovel/qiangyinduijue/battle/
 models/yolo11x.pt
 runs/
 readme.txt

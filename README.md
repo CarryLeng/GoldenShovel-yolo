@@ -405,6 +405,70 @@ python src/game/generate_config_template.py \
 }
 ```
 
+### 5. 从 Labelme 标签自动填充配置
+
+#### 5.1 填充英雄属性（从 Labelme 标签按行解析）
+
+根据 Labelme 标注文件，自动解析标签并按行分组，填充英雄的属性值（HP、ATK、AD、AP 等）：
+
+```bash
+# 从 Labelme 标签文件填充英雄属性
+python src/train/fill_config_attrs_from_labelme.py \
+    --labelme dataset/GoldenShovel/qiangyinduijue/attrs/labelme \
+    --config configs/goldenshovel_qiangyinduijue.json
+
+# 参数说明：
+# --labelme, -l: Labelme 标注目录（包含 JSON 文件）
+# --config, -c: 配置文件路径
+# --name, -n: 英雄名称（如 yingxiong_aike），如果未指定则从文件名推断
+# --y-threshold: Y 坐标阈值，用于判断标签是否在同一行（默认：0.01）
+# --mapping: 名称映射文件路径（JSON 格式：{"文件名": "英雄名称"}）
+```
+
+**功能说明**：
+- 自动读取 Labelme JSON 文件中的标签
+- 根据标签的 Y 坐标将标签分组为行（Y 坐标相近的标签视为同一行）
+- 按行解析属性值（如 HP、ATK、AD、AP 等）
+- 自动填充到对应英雄的 `card_level_*` 配置中
+- 支持处理单个文件或整个目录
+
+**使用场景**：
+- 从游戏截图标注中提取英雄属性值
+- 批量更新多个英雄的属性配置
+
+#### 5.2 填充装备配置（从 Labelme 标签提取装备列表）
+
+根据 Labelme 标注文件，自动提取装备标签并填充到英雄的推荐装备列表：
+
+```bash
+# 从 Labelme 标签文件填充装备配置
+python src/train/fill_config_build_from_labelme.py \
+    --labelme dataset/GoldenShovel/qiangyinduijue/build/labelme \
+    --config configs/goldenshovel_qiangyinduijue.json
+
+# 参数说明：
+# --labelme, -l: Labelme 标注目录（包含 JSON 文件）
+# --config, -c: 配置文件路径
+# --mapping: 名称映射文件路径（JSON 格式：{"文件名": "英雄名称"}）
+# --generate-mapping: 生成名称映射文件（不填充配置，只生成映射文件）
+```
+
+**功能说明**：
+- 扫描 Labelme 标注目录中的所有 JSON 文件
+- 提取所有装备标签（`zhuangbei_*`）
+- 根据文件名匹配英雄（支持 `英雄名_build.json` 格式）
+- 自动填充到对应英雄的 `build` 字段中
+- 只处理装备配置，不处理其他属性
+
+**文件名匹配规则**：
+- 文件名格式：`英雄名_build.json`（如 `yuelike_build.json`）
+- 脚本会自动移除 `_build` 后缀，然后匹配英雄名称
+- 例如：`yuelike_build.json` → `yuelike` → `yingxiong_yuelike`
+
+**使用场景**：
+- 从游戏截图标注中提取英雄的推荐装备
+- 批量更新多个英雄的装备配置
+
 ---
 
 ## 🎮 游戏代码测试
@@ -521,7 +585,9 @@ yolo/
 │       ├── extract_frames.py # 视频帧提取
 │       ├── labelme_to_yolo.py # 标注转换
 │       ├── train_yolo.py     # 模型训练
-│       └── inference_test.py # 推理测试
+│       ├── inference_test.py # 推理测试
+│       ├── fill_config_attrs_from_labelme.py # 从 Labelme 填充属性配置
+│       └── fill_config_build_from_labelme.py # 从 Labelme 填充装备配置
 ├── auto_train_yolo.bat       # 自动训练脚本
 ├── auto_infer_yolo.bat       # 自动推理脚本
 └── README.md                 # 本文档
@@ -563,6 +629,20 @@ python src/train/yolo_to_labelme.py \
 ```bash
 # 在图像上绘制标签框
 python src/train/draw_labels.py -i dataset/GoldenShovel/qiangyinduijue/train/images -l dataset/GoldenShovel/qiangyinduijue/train/labels -o output
+```
+
+### 配置填充
+
+```bash
+# 从 Labelme 标签填充英雄属性（按行解析）
+python src/train/fill_config_attrs_from_labelme.py \
+    --labelme dataset/GoldenShovel/qiangyinduijue/attrs/labelme \
+    --config configs/goldenshovel_qiangyinduijue.json
+
+# 从 Labelme 标签填充装备配置
+python src/train/fill_config_build_from_labelme.py \
+    --labelme dataset/GoldenShovel/qiangyinduijue/build/labelme \
+    --config configs/goldenshovel_qiangyinduijue.json
 ```
 
 ---

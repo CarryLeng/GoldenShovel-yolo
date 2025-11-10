@@ -186,12 +186,14 @@ def load_class_mapping_from_file(classes_file_path: str) -> Dict[str, int]:
         classes_file_path: classes.txt 文件路径
         
     Returns:
-        类别名称到索引的映射字典
+        类别名称到索引的映射字典，如果文件不存在或为空则返回 None
     """
     classes_file = Path(classes_file_path)
     
     if not classes_file.exists():
-        raise FileNotFoundError(f"Classes file not found: {classes_file_path}")
+        print(f"⚠️  警告: Classes 文件不存在: {classes_file_path}")
+        print("   将根据 Labelme 标签文件自动生成类别映射")
+        return None
     
     print(f"Loading class mapping from: {classes_file}")
     
@@ -199,7 +201,9 @@ def load_class_mapping_from_file(classes_file_path: str) -> Dict[str, int]:
         class_names = [line.strip() for line in f if line.strip()]
     
     if not class_names:
-        raise ValueError(f"Classes file is empty: {classes_file_path}")
+        print(f"⚠️  警告: Classes 文件为空: {classes_file_path}")
+        print("   将根据 Labelme 标签文件自动生成类别映射")
+        return None
     
     # 创建映射（按文件中的顺序）
     class_mapping = {name: idx for idx, name in enumerate(class_names)}
@@ -211,15 +215,15 @@ def load_class_mapping_from_file(classes_file_path: str) -> Dict[str, int]:
     return class_mapping
 
 
-def create_class_mapping(labelme_dir: Path) -> Dict[str, int]:
+def scan_labels_from_labelme(labelme_dir: Path) -> set:
     """
-    扫描所有 JSON 文件，创建类别映射
+    扫描所有 JSON 文件，提取所有标签
     
     Args:
         labelme_dir: Labelme 标注目录
         
     Returns:
-        类别名称到索引的映射字典
+        所有标签的集合
     """
     all_labels = set()
     
@@ -232,11 +236,107 @@ def create_class_mapping(labelme_dir: Path) -> Dict[str, int]:
         except Exception as e:
             print(f"⚠️  警告: 无法读取文件 {json_file}: {e}")
     
+    return all_labels
+
+
+def create_class_mapping(labelme_dir: Path) -> Dict[str, int]:
+    """
+    扫描所有 JSON 文件，创建类别映射
+    
+    Args:
+        labelme_dir: Labelme 标注目录
+        
+    Returns:
+        类别名称到索引的映射字典
+    """
+    all_labels = scan_labels_from_labelme(labelme_dir)
+    
     # 创建映射（按字典顺序排序）
     sorted_labels = sorted(list(all_labels), key=str.lower)  # 不区分大小写的字典排序
     class_mapping = {label: idx for idx, label in enumerate(sorted_labels)}
     
     return class_mapping
+
+
+def save_class_mapping_to_file(class_mapping: Dict[str, int], classes_file_path: str) -> bool:
+    """
+    保存类别映射到 classes.txt 文件
+    
+    Args:
+        class_mapping: 类别映射字典
+        classes_file_path: classes.txt 文件路径
+        
+    Returns:
+        是否成功保存
+    """
+    try:
+        classes_file = Path(classes_file_path)
+        # 确保目录存在
+        classes_file.parent.mkdir(parents=True, exist_ok=True)
+        
+        # 按索引排序获取类别列表
+        sorted_classes = [label for idx, label in sorted([(idx, label) for label, idx in class_mapping.items()])]
+        
+        # 写入类别列表
+        with open(classes_file, 'w', encoding='utf-8') as f:
+            for label in sorted_classes:
+                f.write(f"{label}\n")
+        
+        print(f"✅ 已保存 classes.txt 文件: {classes_file}")
+        print(f"   总类别数: {len(sorted_classes)}")
+        return True
+    except Exception as e:
+        print(f"⚠️  警告: 保存 classes.txt 文件失败: {e}")
+        return False
+
+
+def merge_and_update_class_mapping(existing_class_mapping: Dict[str, int], labelme_dir: Path, classes_file_path: str = None) -> Dict[str, int]:
+    """
+    合并现有类别映射和从 Labelme 文件中扫描到的类别，并更新 classes.txt 文件
+    
+    Args:
+        existing_class_mapping: 现有的类别映射
+        labelme_dir: Labelme 标注目录
+        classes_file_path: classes.txt 文件路径（可选，如果提供则更新该文件）
+        
+    Returns:
+        更新后的类别名称到索引的映射字典
+    """
+    # 扫描 Labelme 文件中的所有标签
+    labelme_labels = scan_labels_from_labelme(labelme_dir)
+    
+    # 获取现有类别列表
+    existing_classes = set(existing_class_mapping.keys())
+    
+    # 找出新类别（在 Labelme 中但不在现有类别中）
+    new_labels = labelme_labels - existing_classes
+    
+    if new_labels:
+        print(f"发现 {len(new_labels)} 个新类别，将添加到类别列表中:")
+        for label in sorted(new_labels, key=str.lower):
+            print(f"   + {label}")
+        
+        # 合并所有类别
+        all_classes = existing_classes | new_labels
+        
+        # 对合并后的类别列表进行排序
+        sorted_classes = sorted(list(all_classes), key=str.lower)
+        
+        # 创建新的类别映射
+        updated_mapping = {label: idx for idx, label in enumerate(sorted_classes)}
+        
+        # 如果提供了 classes.txt 路径，更新文件
+        if classes_file_path:
+            save_class_mapping_to_file(updated_mapping, classes_file_path)
+            print(f"   总类别数: {len(sorted_classes)} (原有: {len(existing_classes)}, 新增: {len(new_labels)})")
+        
+        return updated_mapping
+    else:
+        print("所有标签都已存在于类别列表中，无需更新")
+        # 即使没有新标签，如果提供了 classes_file_path，也确保文件是最新的
+        if classes_file_path:
+            save_class_mapping_to_file(existing_class_mapping, classes_file_path)
+        return existing_class_mapping
 
 
 def find_corresponding_image(json_path: Path, image_dir: Path = None) -> Path:
@@ -344,7 +444,7 @@ def update_data_yaml(data_yaml_path: Path, class_mapping: Dict[str, int]) -> boo
         return False
 
 
-def convert_directory(input_dir: str, output_dir: str, class_mapping: Dict[str, int] = None, data_yaml_path: str = None, image_dir: str = None):
+def convert_directory(input_dir: str, output_dir: str, class_mapping: Dict[str, int] = None, data_yaml_path: str = None, image_dir: str = None, classes_file_path: str = None):
     """
     转换整个目录的 Labelme 标注为 YOLO 格式
     
@@ -354,6 +454,7 @@ def convert_directory(input_dir: str, output_dir: str, class_mapping: Dict[str, 
         class_mapping: 类别映射，如果为 None 则自动创建
         data_yaml_path: data.yaml 文件路径，如果提供则自动更新 names 配置
         image_dir: 图像文件目录，如果为None则在JSON文件同目录查找
+        classes_file_path: classes.txt 文件路径（可选，如果提供且存在新类别则更新该文件）
     """
     input_path = Path(input_dir)
     output_path = Path(output_dir)
@@ -383,10 +484,19 @@ def convert_directory(input_dir: str, output_dir: str, class_mapping: Dict[str, 
     
     print(f"Found {len(json_files)} JSON files")
     
-    # 如果没有提供类别映射，自动创建
+    # 如果没有提供类别映射或加载失败，自动创建
     if class_mapping is None:
-        print("Creating class mapping automatically...")
+        print("Creating class mapping automatically from Labelme files...")
         class_mapping = create_class_mapping(input_path)
+        print(f"Auto-created {len(class_mapping)} classes from Labelme annotations")
+        
+        # 如果提供了 classes.txt 路径，保存到该文件
+        if classes_file_path:
+            save_class_mapping_to_file(class_mapping, classes_file_path)
+    else:
+        # 如果提供了类别映射，检查是否有新类别需要添加
+        print("Checking for new labels in Labelme files...")
+        class_mapping = merge_and_update_class_mapping(class_mapping, input_path, classes_file_path)
     
     print("Class mapping:")
     for label, idx in class_mapping.items():
@@ -462,22 +572,19 @@ def main():
     
     # 加载类别映射（如果提供）
     class_mapping = None
+    classes_file_path = None
     if args.classes:
-        try:
-            class_mapping = load_class_mapping_from_file(args.classes)
-        except FileNotFoundError as e:
-            print(f"Error: {e}")
-            return
-        except ValueError as e:
-            print(f"Error: {e}")
-            return
+        classes_file_path = args.classes
+        class_mapping = load_class_mapping_from_file(args.classes)
+        # 如果文件不存在或为空，class_mapping 为 None，将在 convert_directory 中自动生成
     
     convert_directory(
         input_dir=args.input, 
         output_dir=args.output, 
         class_mapping=class_mapping, 
         data_yaml_path=args.data_yaml,
-        image_dir=args.image_dir
+        image_dir=args.image_dir,
+        classes_file_path=classes_file_path
     )
 
 

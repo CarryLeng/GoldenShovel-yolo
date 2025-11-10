@@ -8,6 +8,45 @@ import json
 from pathlib import Path
 from copy import deepcopy
 
+def merge_skill_with_template(existing_skill, template_skill):
+    """
+    合并技能配置，只保留模板中定义的字段，删除模板中没有的字段
+    当现有配置中的属性值为0时，使用模板中的值
+    
+    Args:
+        existing_skill: 现有技能配置（字典）
+        template_skill: 模板技能配置（字典）
+        
+    Returns:
+        合并后的技能配置，只包含模板中定义的字段
+    """
+    merged_skill = {}
+    
+    # 只遍历模板中的字段
+    for key, template_value in template_skill.items():
+        if key in existing_skill:
+            # 如果现有配置中有这个字段
+            if isinstance(template_value, dict) and isinstance(existing_skill[key], dict):
+                # 递归处理嵌套字典
+                merged_skill[key] = merge_skill_with_template(existing_skill[key], template_value)
+            else:
+                # 检查现有值是否为0（数字类型）
+                existing_value = existing_skill[key]
+                if isinstance(existing_value, (int, float)) and existing_value == 0:
+                    # 如果现有值为0，使用模板值
+                    merged_skill[key] = deepcopy(template_value)
+                else:
+                    # 如果现有值不为0，保留现有值
+                    merged_skill[key] = deepcopy(existing_value)
+        else:
+            # 如果现有配置中没有这个字段，使用模板的默认值
+            merged_skill[key] = deepcopy(template_value)
+    
+    # 注意：不包含 existing_skill 中存在但 template_skill 中不存在的字段
+    # 这样就实现了删除模板中没有的属性
+    
+    return merged_skill
+
 def parse_args():
     parser = argparse.ArgumentParser(
         description="根据 classes.txt 生成完整的配置文件模板",
@@ -65,6 +104,12 @@ def merge_template_with_existing(existing_data, template, key_path=""):
         elif isinstance(template_value, dict) and isinstance(result[key], dict):
             # 如果都是字典，递归合并
             result[key] = merge_template_with_existing(result[key], template_value, f"{key_path}.{key}" if key_path else key)
+        elif isinstance(template_value, (int, float)) and isinstance(result[key], (int, float)):
+            # 如果都是数字类型，检查现有值是否为0
+            if result[key] == 0:
+                # 如果现有值为0，使用模板值
+                result[key] = deepcopy(template_value)
+            # 如果现有值不为0，保留现有值（不做任何操作）
         elif isinstance(template_value, list):
             # 如果是列表，需要特殊处理
             if not isinstance(result[key], list):
@@ -92,9 +137,23 @@ def merge_template_with_existing(existing_data, template, key_path=""):
                         else:
                             merged_list.append(deepcopy(existing_item))
                     result[key] = merged_list
-                # 对于其他列表字段（skill, build, synergy），保留现有的所有内容
+                elif key == "skill" and len(template_value) > 0:
+                    # 特殊处理 skill：需要对列表中每个对象的字段进行合并
+                    # 只保留模板中定义的字段，删除模板中没有的字段
+                    template_item = template_value[0] if template_value else {}
+                    merged_list = []
+                    for existing_item in result[key]:
+                        # 对每个现有技能对象，合并模板中的字段，并删除模板中没有的字段
+                        if isinstance(existing_item, dict) and isinstance(template_item, dict):
+                            merged_item = merge_skill_with_template(existing_item, template_item)
+                            merged_list.append(merged_item)
+                        else:
+                            # 如果不是字典，使用模板的默认值
+                            merged_list.append(deepcopy(template_item))
+                    result[key] = merged_list
+                # 对于其他列表字段（build, synergy），保留现有的所有内容
                 # 这些列表是用户自定义的，应该完全保留，不进行合并
-                # 注意：这里直接保留 result[key]，不做任何处理，确保多个skill/build/synergy都被保留
+                # 注意：这里直接保留 result[key]，不做任何处理，确保多个build/synergy都被保留
         # 其他情况：现有配置已有该字段，保留现有值
     
     return result
@@ -130,6 +189,18 @@ def reorder_dict_by_template(data, template):
                     for item in data_value:
                         if isinstance(item, dict) and isinstance(template_item, dict):
                             # 对每个对象重新排序字段
+                            reordered_item = reorder_dict_by_template(item, template_item)
+                            reordered_list.append(reordered_item)
+                        else:
+                            reordered_list.append(deepcopy(item))
+                    result[key] = reordered_list
+                elif key == "skill" and len(template_value) > 0:
+                    # 特殊处理 skill：需要对列表中每个对象的字段进行重新排序
+                    template_item = template_value[0] if template_value else {}
+                    reordered_list = []
+                    for item in data_value:
+                        if isinstance(item, dict) and isinstance(template_item, dict):
+                            # 对每个技能对象重新排序字段
                             reordered_item = reorder_dict_by_template(item, template_item)
                             reordered_list.append(reordered_item)
                         else:
@@ -198,25 +269,51 @@ def main():
             # LS: 生命偷取 (Life Steal)，攻击时恢复生命值的百分比
             "LS": 0,
             # CRIT: 暴击率 (Critical Rate)，触发暴击的几率百分比 (通常为 0-100)
-            "CRIT": 0,
+            "CRIT": 0.25,
             # CRIT_DMG: 暴击伤害 (Critical Damage)，暴击时的伤害倍率或百分比
-            "CRIT_DMG": 0,
+            "CRIT_DMG": 1.4,
             # DB: 伤害提升 (Damage Boost)
             "DB": 0,
             # DR: 伤害减免 (Damage Reduction)，通常为百分比
             "DR": 0,
             # skill: 技能配置
             "skill": [
-                # damage: 伤害值
-                # duration: 持续时间
-                # cooldown: 冷却时间
-                # cast_time: 施法时间
-                # range: 范围
-                # target: 目标
-                # type: 类型
-                # effect: 效果
-                # description: 描述
-                {"damage": 0, "duration": 0, "cooldown": 0, "cast_time": 0, "range": 0, "target": 0, "type": 0, "effect": 0, "description": ""}
+                {
+                    # damage: 伤害值
+                    "damage": 0, 
+                    # heal: 治疗值
+                    "heal": 0, 
+                    # HP_PER: 生命值百分比加成
+                    "HP_PER": 0, 
+                    # AD: 物理攻击加成
+                    "AD": 0, 
+                    "AD_PER":0, 
+                    # AP: 魔法攻击加成
+                    "AP": 0, 
+                    # AP_PER: 魔法攻击百分比加成
+                    "AP_PER":0, 
+                    # PDEF: 物理防御加成
+                    "PDEF": 0, 
+                    # PDEF_PER: 物理防御百分比加成
+                    "PDEF_PER":0, 
+                    # MDEF: 魔法防御加成
+                    "MDEF": 0, 
+                    # MDEF_PER: 魔法防御百分比加成
+                    "MDEF_PER":0, 
+                    # ATK_SPD: 攻击速度加成
+                    "ATK_SPD": 0, 
+                    # LS: 生命偷取加成
+                    "LS": 0, 
+                    # CRIT: 暴击率加成
+                    "CRIT": 0, 
+                    # CRIT_DMG: 暴击伤害加成
+                    "CRIT_DMG": 0, 
+                    # DB: 伤害提升加成
+                    "DB": 0, 
+                    # DR: 伤害减免加成
+                    "DR": 0, 
+                    "description": ""
+                }
             ]
         },
         
@@ -239,25 +336,51 @@ def main():
             # LS: 生命偷取 (Life Steal)，攻击时恢复生命值的百分比
             "LS": 0,
             # CRIT: 暴击率 (Critical Rate)，触发暴击的几率百分比 (通常为 0-100)
-            "CRIT": 0,
+            "CRIT": 0.25,
             # CRIT_DMG: 暴击伤害 (Critical Damage)，暴击时的伤害倍率或百分比
-            "CRIT_DMG": 0,
+            "CRIT_DMG": 1.4,
             # DB: 伤害提升 (Damage Boost)
             "DB": 0,
             # DR: 伤害减免 (Damage Reduction)，通常为百分比
             "DR": 0,
             # skill: 技能配置
             "skill": [
-                # damage: 伤害值
-                # duration: 持续时间
-                # cooldown: 冷却时间
-                # cast_time: 施法时间
-                # range: 范围
-                # target: 目标
-                # type: 类型
-                # effect: 效果
-                # description: 描述
-                {"damage": 0, "duration": 0, "cooldown": 0, "cast_time": 0, "range": 0, "target": 0, "type": 0, "effect": 0, "description": ""}
+                {
+                    # damage: 伤害值
+                    "damage": 0, 
+                    # heal: 治疗值
+                    "heal": 0, 
+                    # HP_PER: 生命值百分比加成
+                    "HP_PER": 0, 
+                    # AD: 物理攻击加成
+                    "AD": 0, 
+                    "AD_PER":0, 
+                    # AP: 魔法攻击加成
+                    "AP": 0, 
+                    # AP_PER: 魔法攻击百分比加成
+                    "AP_PER":0, 
+                    # PDEF: 物理防御加成
+                    "PDEF": 0, 
+                    # PDEF_PER: 物理防御百分比加成
+                    "PDEF_PER":0, 
+                    # MDEF: 魔法防御加成
+                    "MDEF": 0, 
+                    # MDEF_PER: 魔法防御百分比加成
+                    "MDEF_PER":0, 
+                    # ATK_SPD: 攻击速度加成
+                    "ATK_SPD": 0, 
+                    # LS: 生命偷取加成
+                    "LS": 0, 
+                    # CRIT: 暴击率加成
+                    "CRIT": 0, 
+                    # CRIT_DMG: 暴击伤害加成
+                    "CRIT_DMG": 0, 
+                    # DB: 伤害提升加成
+                    "DB": 0, 
+                    # DR: 伤害减免加成
+                    "DR": 0, 
+                    "description": ""
+                }
             ]
         },
         
@@ -280,25 +403,51 @@ def main():
             # LS: 生命偷取 (Life Steal)，攻击时恢复生命值的百分比
             "LS": 0,
             # CRIT: 暴击率 (Critical Rate)，触发暴击的几率百分比 (通常为 0-100)
-            "CRIT": 0,
+            "CRIT": 0.25,
             # CRIT_DMG: 暴击伤害 (Critical Damage)，暴击时的伤害倍率或百分比
-            "CRIT_DMG": 0,
+            "CRIT_DMG": 1.4,
             # DB: 伤害提升 (Damage Boost)
             "DB": 0,
             # DR: 伤害减免 (Damage Reduction)，通常为百分比
             "DR": 0,
             # skill: 技能配置
             "skill": [
-                # damage: 伤害值
-                # duration: 持续时间
-                # cooldown: 冷却时间
-                # cast_time: 施法时间
-                # range: 范围
-                # target: 目标
-                # type: 类型
-                # effect: 效果
-                # description: 描述
-                {"damage": 0, "duration": 0, "cooldown": 0, "cast_time": 0, "range": 0, "target": 0, "type": 0, "effect": 0, "description": ""}
+                {
+                    # damage: 伤害值
+                    "damage": 0, 
+                    # heal: 治疗值
+                    "heal": 0, 
+                    # HP_PER: 生命值百分比加成
+                    "HP_PER": 0, 
+                    # AD: 物理攻击加成
+                    "AD": 0, 
+                    "AD_PER":0, 
+                    # AP: 魔法攻击加成
+                    "AP": 0, 
+                    # AP_PER: 魔法攻击百分比加成
+                    "AP_PER":0, 
+                    # PDEF: 物理防御加成
+                    "PDEF": 0, 
+                    # PDEF_PER: 物理防御百分比加成
+                    "PDEF_PER":0, 
+                    # MDEF: 魔法防御加成
+                    "MDEF": 0, 
+                    # MDEF_PER: 魔法防御百分比加成
+                    "MDEF_PER":0, 
+                    # ATK_SPD: 攻击速度加成
+                    "ATK_SPD": 0, 
+                    # LS: 生命偷取加成
+                    "LS": 0, 
+                    # CRIT: 暴击率加成
+                    "CRIT": 0, 
+                    # CRIT_DMG: 暴击伤害加成
+                    "CRIT_DMG": 0, 
+                    # DB: 伤害提升加成
+                    "DB": 0, 
+                    # DR: 伤害减免加成
+                    "DR": 0, 
+                    "description": ""
+                }
             ]
         }
         

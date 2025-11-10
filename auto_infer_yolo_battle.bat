@@ -5,17 +5,18 @@ REM 功能：清理推理结果、运行推理、转换标签格式
 REM ============================================
 
 REM 设置变量
-set classes=dataset/GoldenShovel/qiangyinduijue/classes.txt
-set labelme=dataset/GoldenShovel/qiangyinduijue/labelme
-set yolo=dataset/GoldenShovel/qiangyinduijue/yolo
-set datayaml=dataset/GoldenShovel/qiangyinduijue/data.yaml
-set origin=dataset/GoldenShovel/qiangyinduijue/origin
-set train=dataset/GoldenShovel/qiangyinduijue/train
-set val=dataset/GoldenShovel/qiangyinduijue/val
-set test=dataset/GoldenShovel/qiangyinduijue/test
+set classes=dataset/GoldenShovel/qiangyinduijue/classes_battle_build.txt
+set datayaml=dataset/GoldenShovel/qiangyinduijue/data_battle.yaml
+
+set result=dataset/GoldenShovel/qiangyinduijue/battle/inference_results
+set labelme=dataset/GoldenShovel/qiangyinduijue/battle/labelme
+set yolo=dataset/GoldenShovel/qiangyinduijue/battle/yolo
+set origin=dataset/GoldenShovel/qiangyinduijue/battle/origin
+set train=dataset/GoldenShovel/qiangyinduijue/battle/train
+set val=dataset/GoldenShovel/qiangyinduijue/battle/val
+set test=dataset/GoldenShovel/qiangyinduijue/battle/test
 
 set model=models/best_yolo11s_goldenshovel_qiangyinduijue.pt
-set result=dataset/GoldenShovel/qiangyinduijue/inference_results
 set script=src/train
 
 echo ==========================================

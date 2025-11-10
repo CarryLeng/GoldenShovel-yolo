@@ -271,14 +271,6 @@ def parse_args() -> argparse.Namespace:
         description="Train YOLO11 model using Ultralytics API"
     )
 
-    # config entry
-    parser.add_argument(
-        "--config",
-        type=str,
-        default=str(Path("train_config.json")),
-        help="Path to JSON config file with advanced options (default: train_config.json)",
-    )
-
     # core (kept minimal; can override JSON)
     parser.add_argument(
         "--weights",
@@ -289,7 +281,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--data",
         type=str,
-        default="dataset/GoldenShovel/data.yaml",
+        default=DEFAULT_CONFIG["data"],
         help=(
             "Path to data YAML describing train/val/test and class names. "
             "Example: datasets/coco128.yaml (default: dataset/GoldenShovel/data.yaml)"
@@ -525,16 +517,11 @@ def main() -> None:
 
     # Load JSON config and merge with minimal CLI overrides
     # 优先读取外部JSON配置；若未提供或文件不存在，则使用内置字典 DEFAULT_CONFIG
-    cfg = None
-    config_path = Path(args.config) if args.config else None
-    if config_path and config_path.exists():
-        with open(config_path, "r", encoding="utf-8") as f:
-            cfg = json.load(f)
-    else:
-        cfg = dict(DEFAULT_CONFIG)
+    cfg = dict(DEFAULT_CONFIG)
 
     # Minimal overrides (only if provided via CLI)
     overrides = {
+        "weights": args.weights,
         "data": args.data,
         "epochs": args.epochs,
         "imgsz": args.imgsz,

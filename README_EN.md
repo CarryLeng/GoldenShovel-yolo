@@ -405,6 +405,70 @@ Edit `configs/goldenshovel_qiangyinduijue.json` to configure each hero:
 }
 ```
 
+### 5. Auto-fill Configuration from Labelme Tags
+
+#### 5.1 Fill Hero Attributes (Parse from Labelme Tags by Rows)
+
+Automatically parse labels from Labelme annotation files, group them by rows, and fill hero attribute values (HP, ATK, AD, AP, etc.):
+
+```bash
+# Fill hero attributes from Labelme tag files
+python src/train/fill_config_attrs_from_labelme.py \
+    --labelme dataset/GoldenShovel/qiangyinduijue/attrs/labelme \
+    --config configs/goldenshovel_qiangyinduijue.json
+
+# Parameters:
+# --labelme, -l: Labelme annotation directory (containing JSON files)
+# --config, -c: Configuration file path
+# --name, -n: Hero name (e.g., yingxiong_aike), if not specified, inferred from filename
+# --y-threshold: Y-coordinate threshold for determining if labels are on the same row (default: 0.01)
+# --mapping: Name mapping file path (JSON format: {"filename": "hero_name"})
+```
+
+**Features**:
+- Automatically reads labels from Labelme JSON files
+- Groups labels into rows based on Y-coordinates (labels with similar Y-coordinates are considered on the same row)
+- Parses attribute values by row (e.g., HP, ATK, AD, AP, etc.)
+- Automatically fills into corresponding hero's `card_level_*` configuration
+- Supports processing single files or entire directories
+
+**Use Cases**:
+- Extract hero attribute values from game screenshot annotations
+- Batch update attribute configurations for multiple heroes
+
+#### 5.2 Fill Equipment Configuration (Extract Equipment List from Labelme Tags)
+
+Automatically extract equipment labels from Labelme annotation files and fill them into hero's recommended equipment list:
+
+```bash
+# Fill equipment configuration from Labelme tag files
+python src/train/fill_config_build_from_labelme.py \
+    --labelme dataset/GoldenShovel/qiangyinduijue/build/labelme \
+    --config configs/goldenshovel_qiangyinduijue.json
+
+# Parameters:
+# --labelme, -l: Labelme annotation directory (containing JSON files)
+# --config, -c: Configuration file path
+# --mapping: Name mapping file path (JSON format: {"filename": "hero_name"})
+# --generate-mapping: Generate name mapping file (only generates mapping, doesn't fill configuration)
+```
+
+**Features**:
+- Scans all JSON files in the Labelme annotation directory
+- Extracts all equipment labels (`zhuangbei_*`)
+- Matches heroes based on filenames (supports `hero_name_build.json` format)
+- Automatically fills into corresponding hero's `build` field
+- Only processes equipment configuration, not other attributes
+
+**Filename Matching Rules**:
+- Filename format: `hero_name_build.json` (e.g., `yuelike_build.json`)
+- Script automatically removes `_build` suffix, then matches hero name
+- Example: `yuelike_build.json` → `yuelike` → `yingxiong_yuelike`
+
+**Use Cases**:
+- Extract hero's recommended equipment from game screenshot annotations
+- Batch update equipment configurations for multiple heroes
+
 ---
 
 ## 🎮 Game Code Testing
@@ -521,7 +585,9 @@ yolo/
 │       ├── extract_frames.py # Video frame extraction
 │       ├── labelme_to_yolo.py # Annotation conversion
 │       ├── train_yolo.py     # Model training
-│       └── inference_test.py # Inference testing
+│       ├── inference_test.py # Inference testing
+│       ├── fill_config_attrs_from_labelme.py # Fill attribute config from Labelme
+│       └── fill_config_build_from_labelme.py # Fill equipment config from Labelme
 ├── auto_train_yolo.bat       # Auto training script (Windows)
 ├── auto_train_yolo.sh        # Auto training script (Linux/Mac)
 ├── auto_infer_yolo.bat       # Auto inference script (Windows)
@@ -565,6 +631,20 @@ python src/train/yolo_to_labelme.py \
 ```bash
 # Draw label boxes on images
 python src/train/draw_labels.py -i dataset/GoldenShovel/qiangyinduijue/train/images -l dataset/GoldenShovel/qiangyinduijue/train/labels -o output
+```
+
+### Configuration Filling
+
+```bash
+# Fill hero attributes from Labelme tags (parse by rows)
+python src/train/fill_config_attrs_from_labelme.py \
+    --labelme dataset/GoldenShovel/qiangyinduijue/attrs/labelme \
+    --config configs/goldenshovel_qiangyinduijue.json
+
+# Fill equipment configuration from Labelme tags
+python src/train/fill_config_build_from_labelme.py \
+    --labelme dataset/GoldenShovel/qiangyinduijue/build/labelme \
+    --config configs/goldenshovel_qiangyinduijue.json
 ```
 
 ---

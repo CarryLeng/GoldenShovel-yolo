@@ -1,4 +1,4 @@
-path: dataset/GoldenShovel/qiangyinduijue
+path: dataset/GoldenShovel/qiangyinduijue/battle
 train: train/images
 val: val/images
 test: test/images
